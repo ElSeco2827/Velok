@@ -35,8 +35,10 @@ class SembradorDatos(
             if (dao.contarEjercicios() == 0) {
                 // El hash tarda a propósito (ver HashContrasenas.ITERACIONES): fuera del hilo principal.
                 val hashDemo = withContext(Dispatchers.Default) { hash.generar(DatosMock.CONTRASENA_DEMO) }
-                val planes = DatosMock.planes.mapIndexed { orden, plan -> plan.aFilas(orden) }
-                val sesiones = DatosMock.historial(clock).map { it.aFilas() }
+                // Los planes y el historial de ejemplo son de la cuenta demo; las demás empiezan vacías.
+                val cuentaId = DatosMock.usuarioDemo.id
+                val planes = DatosMock.planes.mapIndexed { orden, plan -> plan.aFilas(orden, cuentaId) }
+                val sesiones = DatosMock.historial(clock).map { it.aFilas(cuentaId) }
                 dao.sembrar(
                     ejercicios = DatosMock.ejercicios.mapIndexed { orden, ej -> ej.aEntidad(orden) },
                     planes = planes.map { it.plan },
@@ -80,12 +82,13 @@ abstract class SemillaDao {
         cuenta: CuentaEntidad,
     ) {
         insertarEjercicios(ejercicios)
+        // Antes que sus planes y sesiones, que la referencian con una llave foránea.
+        insertarCuenta(cuenta)
         insertarPlanes(planes)
         insertarPlanEjercicios(planEjercicios)
         insertarSeriesPlan(seriesPlan)
         insertarSesiones(sesiones)
         insertarSesionEjercicios(sesionEjercicios)
         insertarSeriesSesion(seriesSesion)
-        insertarCuenta(cuenta)
     }
 }

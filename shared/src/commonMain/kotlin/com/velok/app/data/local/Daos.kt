@@ -95,26 +95,33 @@ interface SincronizacionDao {
     suspend fun guardar(estado: SincronizacionCatalogoEntidad)
 }
 
+/**
+ * Los planes y las sesiones se leen siempre filtrados por la cuenta con sesión iniciada. Como las
+ * consultas leen la tabla usuario_actual, sus Flow vuelven a emitir al cerrar sesión o entrar otra
+ * cuenta. Sin sesión, la subconsulta es NULL y no hay resultados.
+ */
+private const val ID_CUENTA_ACTUAL = "(SELECT usuarioId FROM usuario_actual WHERE clave = 0)"
+
 @Dao
 abstract class PlanDao {
     @Transaction
-    @Query("SELECT * FROM plan ORDER BY orden")
-    abstract fun observarTodos(): Flow<List<PlanCompleto>>
+    @Query("SELECT * FROM plan WHERE cuentaId = $ID_CUENTA_ACTUAL ORDER BY orden")
+    abstract fun observarDeLaCuentaActual(): Flow<List<PlanCompleto>>
 
     @Transaction
-    @Query("SELECT * FROM plan WHERE id = :id")
+    @Query("SELECT * FROM plan WHERE id = :id AND cuentaId = $ID_CUENTA_ACTUAL")
     abstract fun observar(id: String): Flow<PlanCompleto?>
 
-    @Query("SELECT orden FROM plan WHERE id = :id")
-    abstract suspend fun ordenDe(id: String): Int?
+    @Query("SELECT * FROM plan WHERE id = :id")
+    abstract suspend fun porId(id: String): PlanEntidad?
 
-    @Query("SELECT COALESCE(MAX(orden), -1) FROM plan")
-    abstract suspend fun ordenMaximo(): Int
+    @Query("SELECT COALESCE(MAX(orden), -1) FROM plan WHERE cuentaId = :cuentaId")
+    abstract suspend fun ordenMaximo(cuentaId: String): Int
 
     @Query("SELECT COUNT(*) FROM plan")
     abstract suspend fun contar(): Int
 
-    @Query("DELETE FROM plan WHERE id = :id")
+    @Query("DELETE FROM plan WHERE id = :id AND cuentaId = $ID_CUENTA_ACTUAL")
     abstract suspend fun borrar(id: String)
 
     @Upsert
@@ -145,8 +152,8 @@ abstract class PlanDao {
 @Dao
 abstract class SesionDao {
     @Transaction
-    @Query("SELECT * FROM sesion ORDER BY inicioMs")
-    abstract fun observarTodas(): Flow<List<SesionCompleta>>
+    @Query("SELECT * FROM sesion WHERE cuentaId = $ID_CUENTA_ACTUAL ORDER BY inicioMs")
+    abstract fun observarDeLaCuentaActual(): Flow<List<SesionCompleta>>
 
     @Query("SELECT COUNT(*) FROM sesion")
     abstract suspend fun contar(): Int
@@ -194,6 +201,10 @@ interface CuentaDao {
     /** La cuenta con sesión iniciada; emite null cuando no hay sesión. */
     @Query("SELECT cuenta.* FROM cuenta INNER JOIN usuario_actual ON cuenta.id = usuario_actual.usuarioId")
     fun observarActual(): Flow<CuentaEntidad?>
+
+    /** Id de la cuenta con sesión iniciada, o null si no hay sesión. */
+    @Query("SELECT usuarioId FROM usuario_actual WHERE clave = 0")
+    suspend fun idActual(): String?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun fijarActual(actual: UsuarioActualEntidad)

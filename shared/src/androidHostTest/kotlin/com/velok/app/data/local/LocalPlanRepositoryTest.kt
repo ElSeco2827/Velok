@@ -6,6 +6,7 @@ import com.velok.app.domain.model.TipoSerie
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,6 +21,9 @@ class LocalPlanRepositoryTest {
 
     private val repos = Repositorios(baseDatosEnMemoria())
     private val planes = repos.planes
+
+    @Before
+    fun entrar() = runTest { repos.entrarConDemo() }
 
     @After
     fun cerrar() = repos.baseDatos.close()

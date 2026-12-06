@@ -9,6 +9,7 @@ import com.velok.app.data.local.seguridad.HashContrasenas
 import com.velok.app.data.remote.ClienteExerciseDb
 import com.velok.app.data.remote.SincronizadorCatalogo
 import com.velok.app.data.remote.crearClienteHttp
+import com.velok.app.data.repository.DatosMock
 import com.velok.app.data.repository.LocalCuentaRepository
 import com.velok.app.data.repository.LocalEjercicioRepository
 import com.velok.app.data.repository.LocalPlanRepository
@@ -88,6 +89,9 @@ class Repositorios(
     val planes = LocalPlanRepository(baseDatos, sembrador)
     val sesiones = LocalSesionRepository(baseDatos, sembrador)
     val cuentas = LocalCuentaRepository(baseDatos, sembrador, hashRapido)
+
+    /** Inicia sesión con la cuenta demo, dueña de los planes y el historial de ejemplo. */
+    suspend fun entrarConDemo() = cuentas.ingresar(DatosMock.CORREO_DEMO, DatosMock.CONTRASENA_DEMO)
 
     /** Detiene la descarga en segundo plano (si se inició) y cierra la base de datos. */
     fun cerrar() {

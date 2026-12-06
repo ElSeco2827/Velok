@@ -1,5 +1,6 @@
 package com.velok.app.data.local
 
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import com.velok.app.data.repository.DatosMock
 import com.velok.app.domain.model.FiltroCatalogo
@@ -20,11 +21,13 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Migraciones de la base de datos. Cada prueba crea una base de datos real de una versión anterior
  * a partir de su esquema exportado (shared/schemas/.../N.json), le pone datos y la abre con el
- * código actual, que aplica todas las migraciones pendientes (1 -> 2 automática, 2 -> 3 manual).
+ * código actual, que aplica todas las migraciones pendientes (1 -> 2 automática; 2 -> 3 y 3 -> 4
+ * manuales).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -124,6 +127,8 @@ class MigracionTest {
 
             // El catálogo visible (ExerciseDB) se puede buscar; los de ejemplo siguen para el plan.
             assertEquals(listOf("0dCyly0"), repos.ejercicios.observarEjercicios(FiltroCatalogo(texto = "BRADFORD")).first().map { it.id })
+            // La base no tenía cuentas: la migración a la v4 recreó la demo, con su contraseña.
+            assertIs<ResultadoAuth.Exito>(repos.entrarConDemo())
             val plan = requireNotNull(repos.planes.observarPlan("plan-v2").first())
             assertEquals("Curl de bíceps (Mancuernas)", plan.ejercicios.single().ejercicio.nombre)
             assertEquals(12.5, plan.ejercicios.single().series.single().pesoKg)
@@ -134,9 +139,161 @@ class MigracionTest {
         assertEquals(VERSION_ACTUAL, versionFinal(nombre))
     }
 
+    // ---------------------------------------------------------------- v3 -> v4
+
+    private fun SQLiteDatabase.insertarCuenta(id: String, correo: String) = execSQL(
+        "INSERT INTO cuenta VALUES (?, 'Nombre', ?, ?, NULL, '2000-01-15', 'KG', 160, 60.5, 'MANTENER')",
+        arrayOf(id, correo, hashRapido.generar("secreta123")),
+    )
+
+    /** 3 planes y 4 sesiones, cada uno con 2 ejercicios de 3 series. */
+    private fun SQLiteDatabase.insertarPlanesYSesiones() {
+        for (e in 0..1) {
+            execSQL("INSERT INTO ejercicio VALUES ('ej-$e', $e, 'Ejercicio $e', 'PIERNA', 'BARRA', 'CUADRICEPS', '', 4, 12, NULL, 'EJEMPLO', 'ejercicio $e')")
+        }
+        for (p in 0..2) {
+            execSQL("INSERT INTO plan VALUES ('plan-$p', $p, 'Plan $p', 'PIERNA', '2026-11-0${p + 1}')")
+            for (e in 0..1) {
+                execSQL("INSERT INTO plan_ejercicio VALUES ('plan-$p:$e', 'plan-$p', $e, 'ej-$e', 90, 'nota $p-$e')")
+                for (s in 1..3) execSQL("INSERT INTO serie_plan VALUES ('plan-$p:$e', $s, ${s - 1}, 'NORMAL', ${10.0 * s + p}, 12)")
+            }
+        }
+        for (n in 0..3) {
+            // La última es de un plan que ya se borró: el historial debe conservarla.
+            val planId = if (n == 3) "plan-borrado" else "plan-$n"
+            execSQL("INSERT INTO sesion VALUES ('sesion-$n', '$planId', 'Plan $n', ${1_760_000_000_000 + n}, ${if (n == 2) "NULL" else "1760002700000"})")
+            for (e in 0..1) {
+                execSQL("INSERT INTO sesion_ejercicio VALUES ('sesion-$n:$e', 'sesion-$n', $e, 'ej-$e', 90, '')")
+                for (s in 1..3) execSQL("INSERT INTO serie_sesion VALUES ('sesion-$n:$e', $s, ${s - 1}, 'NORMAL', 50.5, 10, 1, $s, 'NORMAL', 48.0, 10)")
+            }
+        }
+    }
+
+    private fun SQLiteDatabase.conteos(): Map<String, Long> =
+        TABLAS_DE_DATOS.associateWith { DatabaseUtils.longForQuery(this, "SELECT COUNT(*) FROM $it", null) }
+
+    /** Abre la base con el código actual (la migra), ejecuta [bloque] y devuelve sus conteos finales. */
+    private suspend fun migrar(nombre: String, bloque: suspend (Repositorios) -> Unit): Map<String, Long> {
+        val repos = Repositorios(baseDatosEnArchivo(nombre))
+        try {
+            bloque(repos)
+        } finally {
+            repos.cerrar()
+        }
+        assertEquals(VERSION_ACTUAL, versionFinal(nombre))
+        return SQLiteDatabase.openDatabase(contexto.getDatabasePath(nombre).path, null, SQLiteDatabase.OPEN_READONLY).use { bd ->
+            bd.rawQuery("PRAGMA foreign_key_check", null).use { assertEquals(0, it.count, "referencias rotas") }
+            bd.conteos()
+        }
+    }
+
+    @Test
+    fun deLaV3AsignaTodoALaCuentaDemoSinPerderNingunaFila() = runTest {
+        val nombre = "migracion-v3.db"
+        val antes = crearBaseDatos(nombre, version = 3).use { v3 ->
+            // La demo no es la más antigua ni la que tiene la sesión iniciada, y aun así es la elegida.
+            v3.insertarCuenta("usuario-ana", "ana@velok.app")
+            v3.insertarCuenta("usuario-demo", DatosMock.CORREO_DEMO)
+            v3.execSQL("INSERT INTO usuario_actual VALUES (0, 'usuario-ana')")
+            v3.insertarPlanesYSesiones()
+            v3.conteos()
+        }
+        assertEquals(
+            mapOf("plan" to 3L, "plan_ejercicio" to 6L, "serie_plan" to 18L, "sesion" to 4L, "sesion_ejercicio" to 8L, "serie_sesion" to 24L, "cuenta" to 2L),
+            antes,
+        )
+
+        val despues = migrar(nombre) { repos ->
+            // Ana, que tenía la sesión iniciada, la conserva y empieza sin datos.
+            assertEquals("usuario-ana", repos.cuentas.observarUsuarioActual().first()?.id)
+            assertEquals(emptyList(), repos.planes.observarPlanes().first())
+            assertEquals(emptyList(), repos.sesiones.observarHistorial().first())
+
+            repos.cuentas.cerrarSesion()
+            assertIs<ResultadoAuth.Exito>(repos.cuentas.ingresar(DatosMock.CORREO_DEMO, "secreta123"))
+            val planes = repos.planes.observarPlanes().first()
+            assertEquals(listOf("plan-0", "plan-1", "plan-2"), planes.map { it.id })
+            assertEquals("nota 2-1", planes[2].ejercicios[1].nota)
+            assertEquals(listOf(12.0, 22.0, 32.0), planes[2].ejercicios[1].series.map { it.pesoKg })
+
+            val historial = repos.sesiones.observarHistorial().first()
+            assertEquals(listOf("sesion-0", "sesion-1", "sesion-2", "sesion-3"), historial.map { it.id })
+            assertNull(historial[2].fin)
+            assertEquals("plan-borrado", historial[3].planId)
+            assertTrue(historial.all { s -> s.ejercicios.size == 2 && s.ejercicios.all { it.series.size == 3 } })
+        }
+        assertEquals(antes, despues)
+
+        // Las tablas hijas siguen ligadas a las recreadas: borrar un plan borra lo suyo y nada más.
+        val trasBorrar = migrar(nombre) { it.planes.eliminarPlan("plan-0") }
+        assertEquals(antes + mapOf("plan" to 2L, "plan_ejercicio" to 4L, "serie_plan" to 12L), trasBorrar)
+    }
+
+    @Test
+    fun deLaV3SinCuentaDemoUsaLaDeLaSesionIniciada() = runTest {
+        val nombre = "migracion-v3-sesion.db"
+        val antes = crearBaseDatos(nombre, version = 3).use { v3 ->
+            v3.insertarCuenta("usuario-ana", "ana@velok.app")
+            v3.insertarCuenta("usuario-beto", "beto@velok.app")
+            v3.execSQL("INSERT INTO usuario_actual VALUES (0, 'usuario-beto')")
+            v3.insertarPlanesYSesiones()
+            v3.conteos()
+        }
+        assertEquals(antes, migrar(nombre) { assertEquals(3, it.planes.observarPlanes().first().size) })
+    }
+
+    @Test
+    fun deLaV3SinDemoNiSesionUsaLaCuentaMasAntigua() = runTest {
+        val nombre = "migracion-v3-antigua.db"
+        val antes = crearBaseDatos(nombre, version = 3).use { v3 ->
+            // El id de la más antigua no es el primero en orden alfabético.
+            v3.insertarCuenta("usuario-zoe", "zoe@velok.app")
+            v3.insertarCuenta("usuario-ana", "ana@velok.app")
+            v3.insertarPlanesYSesiones()
+            v3.conteos()
+        }
+        val despues = migrar(nombre) { repos ->
+            repos.cuentas.ingresar("ana@velok.app", "secreta123")
+            assertEquals(0, repos.planes.observarPlanes().first().size)
+            repos.cuentas.ingresar("zoe@velok.app", "secreta123")
+            assertEquals(3, repos.planes.observarPlanes().first().size)
+            assertEquals(4, repos.sesiones.observarHistorial().first().size)
+        }
+        assertEquals(antes, despues)
+    }
+
+    @Test
+    fun deLaV3SinNingunaCuentaRecreaLaDemoConSuContrasenaEnHash() = runTest {
+        val nombre = "migracion-v3-sin-cuentas.db"
+        val antes = crearBaseDatos(nombre, version = 3).use { v3 ->
+            v3.insertarPlanesYSesiones()
+            v3.conteos()
+        }
+        val despues = migrar(nombre) { repos ->
+            val hash = requireNotNull(repos.baseDatos.cuentaDao().porCorreo(DatosMock.CORREO_DEMO)).hashContrasena
+            assertTrue(hash.startsWith("pbkdf2-sha256$"))
+            assertEquals(DatosMock.usuarioDemo, assertIs<ResultadoAuth.Exito>(repos.entrarConDemo()).usuario)
+            assertEquals(3, repos.planes.observarPlanes().first().size)
+        }
+        assertEquals(antes + ("cuenta" to 1L), despues)
+    }
+
+    @Test
+    fun deLaV3VaciaSeSiembraNormalmente() = runTest {
+        val nombre = "migracion-v3-vacia.db"
+        crearBaseDatos(nombre, version = 3).close()
+        migrar(nombre) { repos ->
+            repos.entrarConDemo()
+            assertEquals(DatosMock.planes, repos.planes.observarPlanes().first())
+        }
+    }
+
     private companion object {
         /** Ruta relativa al módulo shared (directorio de trabajo de las pruebas). */
         const val CARPETA_ESQUEMAS = "schemas/com.velok.app.data.local.BaseDatosVelok"
-        const val VERSION_ACTUAL = 3
+        const val VERSION_ACTUAL = 4
+
+        val TABLAS_DE_DATOS =
+            listOf("plan", "plan_ejercicio", "serie_plan", "sesion", "sesion_ejercicio", "serie_sesion", "cuenta")
     }
 }

@@ -32,6 +32,7 @@ class PersistenciaTest {
     @Test
     fun noSiembraDosVecesNiDevuelveLosPlanesBorrados() = runTest {
         val primeraVez = Repositorios(baseDatosEnArchivo("siembra.db"))
+        primeraVez.entrarConDemo()
         DatosMock.planes.forEach { primeraVez.planes.eliminarPlan(it.id) }
         primeraVez.baseDatos.close()
 
