@@ -209,6 +209,13 @@ Reglas:
 - Logos: `logo_velok_aguila.xml` (trazos de `docs/diseno/logo_velok.svg` rellenos, para tamaños
   grandes), `logo_velok_texto.png` (recorte exacto de Header.png) y `LogoHorizontal` (Header.png).
   En Android, el splash del sistema usa la misma águila (`androidApp/.../splash_aguila.xml`).
+- Ícono de la app: águila rellena `#D3FA6E` sobre `#171819`, con los trazos de `logo_velok.svg`.
+  - Android: ícono adaptativo `mipmap-anydpi-v26/ic_launcher.xml` e `ic_launcher_round.xml` (iguales):
+    fondo `@color/fondo_velok` y `drawable-v24/ic_launcher_foreground.xml` como primer plano y capa
+    monocromática. El águila mide 58 dp de ancho; más grande se sale de la zona segura (círculo de
+    66 dp). Si cambia el logo, copiar ahí sus trazos. Con `minSdk` 26 no hacen falta PNG.
+  - iOS: `iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png`, sin transparencia. Se
+    regenera con `python scripts/generar_icono_ios.py` (requiere Chrome y Pillow); no editarlo a mano.
 - Azul `informativo` solo en sesión y editor (nombres de ejercicio en tablas y duración); el resto
   de gráficas y selectores, incluido el perfil, usan el verde lima `acento`. Ámbar `calentamiento`
   para las series "W".
