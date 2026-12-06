@@ -27,7 +27,7 @@ class DashboardViewModel(
     init {
         // Los planes se observan: si se editan o borran, el carrusel se actualiza solo.
         obtenerPlanes()
-            .onEach { planes -> _estado.update { it.copy(planes = planes) } }
+            .onEach { planes -> _estado.update { it.copy(planes = planes, planesCargados = true) } }
             .launchIn(viewModelScope)
         cargarSalud()
     }

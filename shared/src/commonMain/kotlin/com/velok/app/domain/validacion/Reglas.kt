@@ -63,7 +63,7 @@ object ReglasCuenta {
 
 /** Reglas del cuestionario inicial. */
 object ReglasPerfil {
-    /** Edad mínima de los términos y condiciones ("Debes tener al menos [18] años"). */
+    /** Edad mínima de los términos y condiciones ("Debes tener al menos 18 años"). */
     const val EDAD_MINIMA = 18
     val ESTATURA_CM = 100..250
     val PESO_KG = 30.0..300.0

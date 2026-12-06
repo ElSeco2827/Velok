@@ -48,6 +48,7 @@ import com.velok.app.presentation.categoria.CategoriaViewModel
 import com.velok.app.presentation.dashboard.DashboardViewModel
 import com.velok.app.presentation.detalleejercicio.DetalleEjercicioViewModel
 import com.velok.app.presentation.detalleplan.DetallePlanViewModel
+import com.velok.app.presentation.editarperfil.EditarPerfilViewModel
 import com.velok.app.presentation.editarplan.EditarPlanViewModel
 import com.velok.app.presentation.ejercicio.EjercicioViewModel
 import com.velok.app.presentation.formulario.FormularioViewModel
@@ -135,6 +136,7 @@ val presentationModule = module {
     viewModelOf(::RegistroViewModel)
     viewModelOf(::RecuperacionViewModel)
     viewModel { FormularioViewModel(get(), get(), get()) }
+    viewModelOf(::EditarPerfilViewModel)
     // Pantallas de detalle: reciben el id de la ruta como parámetro (parametersOf en la pantalla).
     viewModel { params -> CategoriaViewModel(params.get(), get()) }
     viewModel { params -> DetallePlanViewModel(params.get(), get()) }

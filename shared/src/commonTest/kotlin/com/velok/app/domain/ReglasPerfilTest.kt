@@ -24,6 +24,27 @@ class ReglasPerfilTest {
     }
 
     @Test
+    fun edad_cambiaElDiaDelCumpleanos() {
+        val nacimiento = LocalDate(2004, 4, 25)
+        assertEquals(21, edadEn(nacimiento, LocalDate(2026, 4, 24)))
+        assertEquals(22, edadEn(nacimiento, LocalDate(2026, 4, 25)))
+        // Cambio de año: el 31 de diciembre todavía no cumple; el 1 de enero sí.
+        assertEquals(17, edadEn(LocalDate(2009, 1, 1), LocalDate(2026, 12, 31)))
+        assertEquals(18, edadEn(LocalDate(2009, 1, 1), LocalDate(2027, 1, 1)))
+        assertEquals(0, edadEn(hoy, hoy))
+    }
+
+    @Test
+    fun edad_deQuienNacioEl29DeFebrero() {
+        val nacimiento = LocalDate(2004, 2, 29)
+        // En año no bisiesto cumple el 1 de marzo; en bisiesto, el 29 de febrero.
+        assertEquals(21, edadEn(nacimiento, LocalDate(2026, 2, 28)))
+        assertEquals(22, edadEn(nacimiento, LocalDate(2026, 3, 1)))
+        assertEquals(23, edadEn(nacimiento, LocalDate(2028, 2, 28)))
+        assertEquals(24, edadEn(nacimiento, LocalDate(2028, 2, 29)))
+    }
+
+    @Test
     fun fechaNacimiento_mayorDeEdadYNoFutura() {
         assertNull(ReglasPerfil.validarFechaNacimiento(LocalDate(2008, 11, 4), hoy))
         assertEquals(ErrorCampo.MENOR_DE_EDAD, ReglasPerfil.validarFechaNacimiento(LocalDate(2008, 11, 5), hoy))

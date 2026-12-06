@@ -1,7 +1,11 @@
 package com.velok.app.presentation.recuperacion
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -28,6 +32,7 @@ import velok.shared.generated.resources.contrasena_nueva
 import velok.shared.generated.resources.contrasena_placeholder
 import velok.shared.generated.resources.correo_electronico
 import velok.shared.generated.resources.correo_placeholder
+import velok.shared.generated.resources.recuperacion_aviso
 
 /** "Recuperación de contraseña": correo de la cuenta y contraseña nueva dos veces. */
 @Composable
@@ -55,7 +60,18 @@ fun RecuperacionContenido(
     modifier: Modifier = Modifier,
 ) {
     PlantillaCuenta(modifier) {
-        Spacer(Modifier.height(150.dp))
+        Spacer(Modifier.height(40.dp))
+        // Sin un servidor de correo no hay forma de comprobar quién cambia la contraseña: se avisa.
+        Text(
+            text = stringResource(Res.string.recuperacion_aviso),
+            style = VelokTheme.tipografia.bodyMedium,
+            color = VelokTheme.colores.sobreFondo,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, VelokTheme.colores.calentamiento, VelokTheme.formas.small)
+                .padding(12.dp),
+        )
+        Spacer(Modifier.height(40.dp))
         CampoCuenta(
             etiqueta = stringResource(Res.string.correo_electronico),
             valor = estado.correo,

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,14 +33,12 @@ import com.velok.app.presentation.components.BotonVelok
 import com.velok.app.presentation.components.CampoMedida
 import com.velok.app.presentation.components.IndicadorPasos
 import com.velok.app.presentation.components.OpcionPildora
-import com.velok.app.presentation.components.SelectorRueda
+import com.velok.app.presentation.components.RuedaFecha
 import com.velok.app.presentation.theme.VelokTheme
-import com.velok.app.presentation.util.diasEnMes
 import com.velok.app.presentation.util.mensaje
 import com.velok.app.presentation.util.nombre
 import com.velok.app.presentation.util.sufijo
 import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import velok.shared.generated.resources.Res
@@ -49,7 +46,6 @@ import velok.shared.generated.resources.ejemplo_estatura
 import velok.shared.generated.resources.ejemplo_peso_kg
 import velok.shared.generated.resources.ejemplo_peso_lb
 import velok.shared.generated.resources.formulario_saludo
-import velok.shared.generated.resources.meses
 import velok.shared.generated.resources.pregunta_estatura
 import velok.shared.generated.resources.pregunta_meta
 import velok.shared.generated.resources.pregunta_nacimiento
@@ -57,9 +53,6 @@ import velok.shared.generated.resources.pregunta_peso
 import velok.shared.generated.resources.pregunta_unidad
 import velok.shared.generated.resources.siguiente
 import velok.shared.generated.resources.sufijo_cm
-
-/** Años que ofrece la rueda de la fecha de nacimiento. */
-private const val ANIOS_EN_RUEDA = 100
 
 /** Cuestionario inicial (diseños "Formulario nacimiento/medidas/estatura/peso/meta"). */
 @Composable
@@ -135,7 +128,7 @@ fun FormularioContenido(
                 )
                 Spacer(Modifier.height(20.dp))
                 when (estado.paso) {
-                    PasoFormulario.NACIMIENTO -> RuedaFecha(estado, acciones.onFecha)
+                    PasoFormulario.NACIMIENTO -> RuedaFecha(estado.fechaNacimiento, estado.hoy, acciones.onFecha)
                     PasoFormulario.UNIDAD -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         UnidadPeso.entries.forEach { unidad ->
                             OpcionPildora(stringResource(unidad.nombre), unidad == estado.unidad, { acciones.onUnidad(unidad) })
@@ -196,40 +189,6 @@ private val PasoFormulario.pregunta
         PasoFormulario.PESO -> Res.string.pregunta_peso
         PasoFormulario.META -> Res.string.pregunta_meta
     }
-
-/** Tres ruedas: día, mes y año. */
-@Composable
-private fun RuedaFecha(estado: FormularioUiState, onFecha: (Int, Int, Int) -> Unit) {
-    val fecha = estado.fechaNacimiento
-    val meses = stringArrayResource(Res.array.meses)
-    val anios = ((estado.hoy.year - ANIOS_EN_RUEDA)..estado.hoy.year).toList()
-    val dias = (1..diasEnMes(fecha.year, fecha.month.ordinal + 1)).toList()
-    val mes = fecha.month.ordinal + 1
-
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        SelectorRueda(
-            opciones = dias.map { it.toString() },
-            seleccionado = fecha.day - 1,
-            onSeleccion = { i -> onFecha(dias[i], mes, fecha.year) },
-            descripcion = stringResource(Res.string.pregunta_nacimiento),
-            modifier = Modifier.width(36.dp),
-        )
-        SelectorRueda(
-            opciones = meses,
-            seleccionado = mes - 1,
-            onSeleccion = { i -> onFecha(fecha.day, i + 1, fecha.year) },
-            descripcion = meses[mes - 1],
-            modifier = Modifier.width(110.dp),
-        )
-        SelectorRueda(
-            opciones = anios.map { it.toString() },
-            seleccionado = anios.indexOf(fecha.year).coerceAtLeast(0),
-            onSeleccion = { i -> onFecha(fecha.day, mes, anios[i]) },
-            descripcion = fecha.year.toString(),
-            modifier = Modifier.width(56.dp),
-        )
-    }
-}
 
 @Preview
 @Composable

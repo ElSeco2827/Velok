@@ -86,6 +86,7 @@
     <string name="lista_planes">Lista de planes</string>
     <string name="crear_plan">Crear plan</string>
     <string name="sin_planes">Aún no tienes planes. Crea uno con el botón +.</string>
+    <string name="sin_planes_inicio">Aún no tienes planes. Toca «Ver todos» para crear el primero.</string>
     <string name="plan_sin_nombre">Plan sin nombre</string>
     <string name="plan_series">%1$d series</string>
     <string name="plan_minutos">%1$d min</string>
@@ -108,6 +109,18 @@
 
     <!-- Unidad de peso (Perfil) -->
     <string name="unidad_peso">Unidad de peso</string>
+
+    <!-- Datos del cuestionario (Perfil y su edición) -->
+    <string name="mis_datos">Mis datos</string>
+    <string name="editar">Editar</string>
+    <string name="editar_datos_titulo">Editar mis datos</string>
+    <string name="dato_nacimiento">Fecha de nacimiento</string>
+    <string name="dato_edad">Edad</string>
+    <string name="dato_estatura">Estatura</string>
+    <string name="dato_peso">Peso</string>
+    <string name="dato_meta">Meta</string>
+    <string name="valor_edad">%1$d años</string>
+    <string name="guardar_cambios">Guardar cambios</string>
 
     <!-- Cerrar sesión (Perfil) -->
     <string name="cerrar_sesion">Cerrar sesión</string>
@@ -230,6 +243,7 @@
     <string name="correo_electronico">Correo electrónico</string>
     <string name="correo_placeholder">ejemplo@gmail.com</string>
     <string name="contrasena">Contraseña</string>
+    <string name="recuperacion_aviso">Versión de demostración: aquí no se verifica tu identidad. Cualquier persona con acceso a este dispositivo que conozca tu correo puede cambiar tu contraseña.</string>
     <string name="contrasena_nueva">Contraseña nueva</string>
     <string name="contrasena_placeholder">Mínimo %1$d caracteres</string>
     <string name="confirmar_contrasena">Ingresa nuevamente la contraseña</string>
@@ -327,7 +341,7 @@
     </string-array>
     <string-array name="documento_privacidad">
         <item>Política de privacidad (Aviso de privacidad)</item>
-        <item>Velok · Última actualización: 22 de noviembre de 2026</item>
+        <item>Velok · Última actualización: 6 de diciembre de 2026</item>
         <item>> Proyecto escolar: Velok es un proyecto académico en desarrollo, no un servicio comercial. Tus datos se guardan solo en tu dispositivo y no se envían a ningún servidor nuestro.</item>
         <item>## 1. Quién es el responsable de tus datos</item>
         <item>Los responsables del tratamiento de tus datos personales, conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares, son los estudiantes del Instituto Tecnológico de Jiquilpan (TecNM) que forman el equipo desarrollador de Velok, proyecto escolar:</item>
@@ -343,7 +357,7 @@
         <item>• Correo electrónico</item>
         <item>• Contraseña: no se guarda tal cual, sino un hash (PBKDF2-HMAC-SHA256 con un valor aleatorio único por contraseña), del que no se puede obtener la contraseña original.</item>
         <item>### Datos del cuestionario inicial</item>
-        <item>• Fecha de nacimiento (para confirmar que tienes al menos 18 años)</item>
+        <item>• Fecha de nacimiento (para confirmar que tienes al menos 18 años y mostrarte tu edad)</item>
         <item>• Unidad de peso preferida (kg o lb)</item>
         <item>• Estatura y peso corporal</item>
         <item>• Meta de entrenamiento</item>
@@ -356,21 +370,25 @@
         <item>## 3. Para qué se usan tus datos</item>
         <item>• Crear tu cuenta y permitirte iniciar y cerrar sesión.</item>
         <item>• Guardar tus planes y entrenamientos y mostrarte tu progreso.</item>
+        <item>• Mostrarte en Perfil tu edad, estatura, peso y meta, para que puedas consultarlos y cambiarlos.</item>
         <item>• Mostrar los pesos en la unidad que elegiste.</item>
         <item>• Mostrarte tu actividad del día en Inicio y en Actividad, si diste permiso para leerla.</item>
         <item>No usamos tus datos para publicidad, no los vendemos y no los compartimos con terceros.</item>
         <item>## 4. Dónde se guardan tus datos</item>
-        <item>Todos tus datos se guardan únicamente en una base de datos local dentro de tu dispositivo. La App no tiene servidores propios y no envía tus datos personales a ningún servidor.</item>
+        <item>Los datos de tu cuenta, del cuestionario y de entrenamiento se guardan únicamente en una base de datos local dentro de tu dispositivo. La App no tiene servidores propios y no envía tus datos personales a ningún servidor.</item>
+        <item>La App excluye esa base de datos de las copias de seguridad del sistema (Google o iCloud) y de la transferencia a otro dispositivo. Por eso, si desinstalas la App o cambias de teléfono, tus datos no se pueden recuperar.</item>
+        <item>Si varias personas usan la App en el mismo dispositivo, cada cuenta ve solo sus propios planes y entrenamientos. En esta versión de demostración, la recuperación de contraseña no verifica la identidad: cualquier persona con acceso al dispositivo que conozca tu correo podría cambiar tu contraseña y entrar a tu cuenta.</item>
         <item>Cerrar sesión no borra tus datos del dispositivo. Para eliminarlos por completo, borra los datos de la App desde los ajustes de tu dispositivo o desinstálala.</item>
         <item>## 5. Datos de Health Connect y HealthKit</item>
         <item>Solo si tú das permiso, la App lee de Health Connect (Android) o de HealthKit (iPhone) tus pasos, distancia, calorías activas y ritmo cardiaco del día. Pide únicamente permisos de lectura de esos cuatro datos y nunca escribe ni modifica tus datos de salud.</item>
         <item>Esos datos solo se muestran en tu dispositivo: la App no los guarda en su base de datos, no los envía a ningún servidor y no los comparte con nadie. Se vuelven a leer cada vez que abres la pantalla.</item>
+        <item>Estos datos son del teléfono y no de tu cuenta de Velok: si das el permiso, cualquier cuenta que inicie sesión en este dispositivo verá los mismos.</item>
         <item>Puedes negar el permiso y la App sigue funcionando sin estos datos. También puedes quitarlo cuando quieras: en Android, desde los ajustes de Health Connect; en iPhone, desde la app Salud (Perfil, Apps, Velok).</item>
         <item>## 6. Catálogo de ejercicios (ExerciseDB)</item>
         <item>Para mostrar el catálogo, la App descarga la lista de ejercicios y sus imágenes desde ExerciseDB (servicio gratuito de AscendAPI), fuente de los datos e imágenes del catálogo. Esas solicitudes no incluyen tus datos personales. Como en cualquier conexión a internet, ese servicio puede recibir datos técnicos de la conexión, como tu dirección IP; su tratamiento se rige por las políticas de AscendAPI.</item>
         <item>## 7. Tus derechos (ARCO)</item>
         <item>Tienes derecho a acceder a tus datos, rectificarlos, cancelarlos u oponerte a su tratamiento (derechos ARCO), así como a revocar tu consentimiento.</item>
-        <item>• Acceso y rectificación: puedes ver y cambiar tus datos de entrenamiento y tu unidad de peso dentro de la App.</item>
+        <item>• Acceso y rectificación: puedes ver y cambiar dentro de la App tus planes y, en Perfil, tu fecha de nacimiento, estatura, peso, meta y unidad de peso.</item>
         <item>• Cancelación: puedes eliminar tus datos borrando los datos de la App o desinstalándola.</item>
         <item>• Oposición y revocación para los datos de actividad: quita el permiso de Velok en Health Connect o en la app Salud; la App dejará de leerlos de inmediato.</item>
         <item>• Para cualquier otra solicitud, escribe a bgep7u7@icloud.com indicando tu nombre y lo que solicitas. Responderemos en un plazo de 20 días hábiles contados a partir de la recepción de tu solicitud.</item>

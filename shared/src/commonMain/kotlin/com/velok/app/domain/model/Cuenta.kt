@@ -2,7 +2,7 @@ package com.velok.app.domain.model
 
 import com.velok.app.domain.validacion.ErrorCampo
 
-/** Motivos por los que el servidor (hoy, el mock) rechaza una operación de cuenta. */
+/** Motivos por los que el repositorio de cuentas rechaza una operación. */
 enum class ErrorCuenta {
     CREDENCIALES_INCORRECTAS,
     CORREO_YA_REGISTRADO,

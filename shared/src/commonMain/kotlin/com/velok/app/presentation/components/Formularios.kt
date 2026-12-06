@@ -252,10 +252,11 @@ fun CampoMedida(
     decimal: Boolean = false,
 ) {
     val colores = VelokTheme.colores
+    // Alineado al inicio: el campo se ajusta al ancho del texto y, con TextAlign.End, los valores
+    // largos ("220.5") se dibujaban fuera del campo.
     val estilo = VelokTheme.tipografia.bodyLarge.copy(
         color = colores.sobreFondo,
         textDecoration = TextDecoration.Underline,
-        textAlign = TextAlign.End,
     )
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         BasicTextField(
@@ -269,16 +270,16 @@ fun CampoMedida(
             keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
             modifier = Modifier
                 .widthIn(min = 28.dp)
-                .width(IntrinsicSize.Min)
+                .width(IntrinsicSize.Max)
                 .semantics { contentDescription = descripcion },
             decorationBox = { campo ->
-                Box(contentAlignment = Alignment.CenterEnd) {
+                Box(contentAlignment = Alignment.CenterStart) {
                     if (valor.isEmpty()) Text(placeholder, style = estilo.copy(color = colores.sobreFondoSecundario))
                     campo()
                 }
             },
         )
-        Text(" $sufijo", style = estilo.copy(textAlign = TextAlign.Start))
+        Text(" $sufijo", style = estilo)
     }
 }
 
