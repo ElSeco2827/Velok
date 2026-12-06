@@ -1,0 +1,204 @@
+# Compila y prueba Velok en cada cambio. El trabajo de iOS genera además un .zip con la app para el
+# simulador, que se sube a mano a Appetize para probarla sin Mac (ver docs/AVANCE-03.md, sección 11).
+name: CI
+
+on:
+  push:
+    branches: [main, ci/ios-appetize]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un push nuevo cancela la ejecución anterior de la misma rama.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # La misma versión y proveedor que pide gradle/gradle-daemon-jvm.properties.
+      - name: Instalar Java y restaurar la caché de Gradle
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '21'
+          cache: gradle
+
+      - name: Dar permiso de ejecución a gradlew
+        run: chmod +x gradlew
+
+      - name: Pruebas
+        run: ./gradlew :shared:testAndroidHostTest --console=plain
+
+      - name: Compilar la app (debug)
+        run: ./gradlew :androidApp:assembleDebug --console=plain
+
+  ios:
+    name: iOS (simulador)
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      # Xcode 26.4 es la versión que Kotlin 2.4.20 indica como compatible. Al subir Kotlin, revisarla.
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Instalar Java y restaurar la caché de Gradle
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '21'
+          cache: gradle
+
+      - name: Restaurar la caché de Kotlin/Native
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+
+      # Xcode llama a ./gradlew para compilar el framework de Kotlin.
+      - name: Dar permiso de ejecución a gradlew
+        run: chmod +x gradlew
+
+      # Firma local (identidad "-"): no necesita cuenta de Apple y conserva los entitlements. Con
+      # CODE_SIGNING_ALLOWED=NO se perderían y HealthKit no funcionaría.
+      # ENABLE_DEBUG_DYLIB=NO deja la app en un solo ejecutable.
+      - name: Compilar la app para el simulador
+        id: compilar
+        run: |
+          xcodebuild -version
+          xcodebuild build \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            ENABLE_DEBUG_DYLIB=NO
+          app="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/Velok.app"
+          test -d "$app"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+      - name: Empaquetar para Appetize
+        env:
+          APP: ${{ steps.compilar.outputs.app }}
+        run: ditto -c -k --norsrc --keepParent "$APP" "$RUNNER_TEMP/Velok-iOS-simulador.zip"
+
+      - name: Subir el .zip para Appetize
+        id: subir
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/Velok-iOS-simulador.zip
+          # El archivo ya es un .zip: sin esto GitHub lo metería dentro de otro.
+          archive: false
+          if-no-files-found: error
+
+      # En el simulador, Xcode guarda los entitlements en la sección __entitlements del ejecutable.
+      - name: Revisar los entitlements de HealthKit
+        id: entitlements
+        continue-on-error: true
+        env:
+          APP: ${{ steps.compilar.outputs.app }}
+        run: |
+          secciones="$(xcrun otool -l "$APP/Velok")"
+          if grep -q 'sectname __entitlements' <<< "$secciones" &&
+             grep -aq '<key>com.apple.developer.healthkit</key>' "$APP/Velok"; then
+            echo "healthkit=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "healthkit=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Si falla, no hace fallar el flujo: lo importante es que compile y se genere el .zip.
+      - name: Abrir la app en un simulador y tomar una captura
+        id: simulador
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          APP: ${{ steps.compilar.outputs.app }}
+        run: |
+          echo "arranco=no" >> "$GITHUB_OUTPUT"
+          udid="$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | test("SimRuntime.iOS-26")) | .key as $ios
+             | .value[] | select(.name | startswith("iPhone")) | {ios: $ios, udid}]
+            | sort_by(.ios) | last | .udid // empty')"
+          if [ -z "$udid" ]; then
+            echo "No hay un simulador de iPhone con iOS 26"
+            exit 1
+          fi
+          bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$APP"
+
+          pid=""
+          if salida="$(xcrun simctl launch "$udid" "$bundle")"; then
+            echo "$salida"
+            pid="${salida##*: }"
+          fi
+          # Tiempo para pasar la pantalla de carga; si la app se cierra sola, su proceso ya no existe.
+          sleep 30
+          if [ -n "$pid" ] && kill -0 "$pid"; then
+            echo "arranco=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "La app no arrancó o se cerró. Reportes del sistema:"
+            find "$HOME/Library/Logs/DiagnosticReports" -name 'Velok*' -exec head -c 20000 {} \; || true
+          fi
+
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/Velok-iOS-captura.png"
+          echo "captura=si" >> "$GITHUB_OUTPUT"
+
+      - name: Subir la captura del simulador
+        id: subir_captura
+        if: always() && steps.simulador.outputs.captura == 'si'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/Velok-iOS-captura.png
+          archive: false
+
+      - name: Resumen
+        if: always()
+        env:
+          COMPILO: ${{ steps.compilar.outcome }}
+          ZIP: ${{ steps.subir.outcome }}
+          HEALTHKIT: ${{ steps.entitlements.outputs.healthkit }}
+          ARRANCO: ${{ steps.simulador.outputs.arranco }}
+          CAPTURA: ${{ steps.subir_captura.outcome }}
+        run: |
+          si_no() {
+            case "$1" in
+              si | success) echo "✅ Sí" ;;
+              no | failure) echo "❌ No" ;;
+              *) echo "⚠️ No se pudo comprobar" ;;
+            esac
+          }
+          {
+            echo "## Velok en iOS (simulador)"
+            echo
+            echo "| Revisión | Resultado |"
+            echo "|---|---|"
+            echo "| La app compila | $(si_no "$COMPILO") |"
+            echo "| \`Velok-iOS-simulador.zip\` listo para Appetize | $(si_no "$ZIP") |"
+            echo "| Entitlements de HealthKit incluidos en el .app | $(si_no "$HEALTHKIT") |"
+            echo "| La app arrancó en el simulador y siguió abierta 30 s | $(si_no "$ARRANCO") |"
+            echo "| Captura \`Velok-iOS-captura.png\` | $(si_no "$CAPTURA") |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -5,3 +5,6 @@ PRODUCT_BUNDLE_IDENTIFIER=com.velok.app.Velok$(TEAM_ID)
 
 CURRENT_PROJECT_VERSION=1
 MARKETING_VERSION=1.0
+
+// Capacidad de HealthKit. La ruta es relativa a la carpeta iosApp del repositorio.
+CODE_SIGN_ENTITLEMENTS=Configuration/Velok.entitlements

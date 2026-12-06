@@ -19,7 +19,7 @@ cambió (cómo agregar una pantalla, flujo de Git, reglas de los planes y las gr
 8. [Cómo se cumple cada criterio de evaluación](#8-cómo-se-cumple-cada-criterio-de-evaluación)
 9. [Pruebas y verificación](#9-pruebas-y-verificación)
 10. [Guía de demo paso a paso](#10-guía-de-demo-paso-a-paso)
-11. [Cómo probar en iOS con una Mac](#11-cómo-probar-en-ios-con-una-mac)
+11. [Cómo probar en iOS](#11-cómo-probar-en-ios)
 12. [Decisiones técnicas](#12-decisiones-técnicas)
 13. [Pendientes y siguientes pasos](#13-pendientes-y-siguientes-pasos)
 
@@ -602,8 +602,8 @@ Es un proyecto escolar. Estos puntos habría que resolverlos antes de publicar l
   ([sección 4](#4-multiplataforma-código-específico-de-cada-plataforma)), de uso real: base de datos,
   criptografía, internet, imágenes y salud.
 - `Platform` sigue visible en Perfil como ejemplo sencillo ("Ejecutando en Android ...").
-- El código de iOS **compila desde Windows**. Todavía no se ha ejecutado en un iPhone o simulador,
-  porque se necesita una Mac.
+- El código de iOS **compila desde Windows**, y GitHub Actions genera la app para probarla **sin Mac**
+  ([sección 11](#11-cómo-probar-en-ios)).
 
 ### Funcionalidad
 - Crear una cuenta, entrar, salir y encontrar todo igual al volver.
@@ -622,7 +622,8 @@ Es un proyecto escolar. Estos puntos habría que resolverlos antes de publicar l
 ```
 
 Corren en la computadora, **sin emulador y sin internet**. El reporte queda en
-`shared/build/reports/tests/testAndroidHostTest/index.html`.
+`shared/build/reports/tests/testAndroidHostTest/index.html`. También corren solas en GitHub Actions, en
+cada Pull Request y en cada push a `main` (`.github/workflows/ci.yml`).
 
 | Tipo | Pruebas | Clases |
 |---|---|---|
@@ -716,30 +717,48 @@ Necesitas un emulador o teléfono con **Android 14 o superior** (Health Connect 
 
 ---
 
-## 11. Cómo probar en iOS con una Mac
+## 11. Cómo probar en iOS
 
-El código ya compila para iOS, pero el proyecto de Xcode **aún no tiene configurado HealthKit**. Haz
-los pasos 2 a 4 **antes** de abrir la app: iOS cierra las apps que piden datos de salud sin explicar
-para qué los quieren.
+### 11.1 Sin Mac: GitHub Actions y Appetize
 
-**Requisitos:** Mac con procesador Apple (M1 o posterior), Xcode y un simulador o iPhone con iOS 18.2
-o superior.
+Compilar una app de iOS exige una Mac con Xcode. Como no tenemos, la compila una Mac de GitHub (gratis
+por ser un repositorio público) y la probamos en el navegador con [Appetize](https://appetize.io).
 
-1. Abre `iosApp/iosApp.xcodeproj` en Xcode.
-2. Selecciona el target **iosApp** → **Signing & Capabilities** y elige tu **Team**. Para un iPhone
-   físico, pon también tu `TEAM_ID` en `iosApp/Configuration/Config.xcconfig`.
-3. Toca **+ Capability** → **HealthKit**. Deja sin marcar *Clinical Health Records* y *Background
-   Delivery*. Xcode crea el archivo `.entitlements`.
-4. En `iosApp/iosApp/Info.plist` agrega:
-   ```xml
-   <key>NSHealthShareUsageDescription</key>
-   <string>Velok lee tus pasos, distancia, calorías activas y ritmo cardiaco del día solo para mostrarlos en la app. No guarda ni envía estos datos.</string>
-   ```
-   No hace falta `NSHealthUpdateUsageDescription`, porque la app no escribe datos de salud.
-5. En **Build Phases → Link Binary With Libraries**, revisa que esté **HealthKit.framework**; si no,
-   agrégalo.
-6. Presiona **Run**. Xcode compila el código compartido con Gradle automáticamente.
-7. Para tener datos en el simulador, abre la app **Salud** y agrega pasos a mano. Después, en Velok:
+El flujo está en `.github/workflows/ci.yml` y se ejecuta en cada push a `main` y en cada Pull Request:
+
+| Trabajo | Computadora | Qué hace |
+|---|---|---|
+| **Android** | Linux | Corre las pruebas y compila la versión debug |
+| **iOS (simulador)** | Mac | Compila la app, genera el `.zip` para Appetize, la abre en un simulador y toma una captura |
+
+1. En GitHub, abre la pestaña **Actions** → **CI** → la ejecución más reciente.
+2. Espera a que termine. Abajo está el **resumen de iOS**: si compiló, si incluye HealthKit y si
+   arrancó.
+3. En **Artifacts**, descarga `Velok-iOS-simulador.zip` (hay que haber iniciado sesión en GitHub). **No
+   lo descomprimas.** `Velok-iOS-captura.png` es la captura.
+4. Entra a [appetize.io/upload](https://appetize.io/upload) y sube el `.zip`.
+5. Elige un dispositivo con **iOS 18.2 o superior** (por ejemplo, iPhone 16 Pro con iOS 26) e inicia la
+   sesión.
+
+> **El plan gratuito de Appetize limita los minutos.** Revisa la captura antes de gastar una sesión.
+
+Cómo se resolvió sin cuenta de desarrollador de Apple:
+- **Firma local** (identidad `-`): sirve para el simulador, no para instalar en un iPhone.
+- **HealthKit:** el permiso está en `iosApp/Configuration/Velok.entitlements`, indicado desde
+  `Config.xcconfig`, y su explicación en `Info.plist`. Un simulador nuevo no tiene datos de salud, así
+  que lo normal es ver "--".
+
+### 11.2 Con una Mac
+
+**Requisitos:** Mac con procesador Apple (M1 o posterior), Xcode (26.4 es la versión que indica nuestra
+versión de Kotlin) y un simulador o iPhone con iOS 18.2 o superior.
+
+1. Si al compilar dice `gradlew: Permission denied`, ejecuta `chmod +x gradlew`.
+2. Abre `iosApp/iosApp.xcodeproj` en Xcode. HealthKit ya está configurado.
+3. Solo para un iPhone físico: en el target **iosApp** → **Signing & Capabilities** elige tu **Team**, y
+   pon tu `TEAM_ID` en `iosApp/Configuration/Config.xcconfig`.
+4. Presiona **Run**. Xcode compila el código compartido con Gradle automáticamente.
+5. Para tener datos en el simulador, abre la app **Salud** y agrega pasos a mano. Después, en Velok:
    **Conectar datos de salud** → **Activar todo** → **Permitir**.
 
 **Qué esperar distinto en iOS:** los GIF se ven fijos, no hay botón para abrir ajustes de salud y, si
@@ -813,13 +832,14 @@ usuario rechazó).
 - [ ] **Borrar una serie** en el editor y en el entrenamiento.
 
 ### Multiplataforma y calidad
-- [ ] **Ejecutar la app en iOS** y configurar HealthKit en Xcode ([sección 11](#11-cómo-probar-en-ios-con-una-mac)).
+- [x] **Integración continua:** pruebas y compilación de Android e iOS en cada Pull Request.
+- [ ] **Recorrer la app en iOS** con Appetize ([sección 11](#11-cómo-probar-en-ios)).
 - [ ] **Probar en Android 9 a 13**, donde Health Connect se instala aparte.
-- [ ] **Pruebas de interfaz** y pruebas automáticas en cada Pull Request (no hay integración continua).
+- [ ] **Pruebas de interfaz.**
 - [ ] **Simulador en Mac con Intel** (`iosX64`).
 
 ### Diseño y mantenimiento
-- [ ] **Ícono propio de la app.**
+- [x] **Ícono propio de la app.**
 - [ ] **Siluetas del cuerpo** y **logo en mejor resolución**: pedirlos al equipo de diseño.
 - [ ] **Limpiar el catálogo de versiones:** 5 librerías declaradas que no se usan (`kotlin-testJunit`,
       `androidx-core-ktx`, `androidx-testExt-junit`, `androidx-espresso-core`, `androidx-appcompat`).

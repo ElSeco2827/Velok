@@ -146,6 +146,20 @@ Reglas:
   en `MigracionTest` creando bases reales a partir de `shared/schemas/.../N.json`. Las pruebas usan
   `AndroidSQLiteDriver` (como la app usa un driver, Room migra por `migrate(SQLiteConnection)`).
 
+## Integración continua e iOS sin Mac
+- `.github/workflows/ci.yml` corre en push a `main`, en Pull Request hacia `main` y a mano. Android
+  (Ubuntu): pruebas y `assembleDebug`. iOS (macOS): compila `iosApp` para el simulador y publica
+  `Velok-iOS-simulador.zip`, que el equipo sube **a mano** a Appetize. Pasos en AVANCE-03, sección 11.
+- Validarlo con `actionlint` al modificarlo. Sin secretos y con permisos de solo lectura.
+- Xcode está fijo (`DEVELOPER_DIR`) en la versión que Kotlin indica como compatible: al subir Kotlin,
+  revisar su tabla de compatibilidad y las versiones de Xcode que trae el runner.
+- Firma local (`CODE_SIGN_IDENTITY=-`); nunca `CODE_SIGNING_ALLOWED=NO`, que quita los entitlements y con
+  ellos HealthKit.
+- Abrir la app en el simulador y tomar la captura no debe hacer fallar el flujo (`continue-on-error`);
+  el resultado sale en el resumen de la ejecución.
+- La configuración de iOS va en `Config.xcconfig` (ahí se indica `Configuration/Velok.entitlements`); no
+  editar `project.pbxproj` a mano.
+
 ## Unidades de peso (kg / lb)
 - **Los pesos se guardan siempre en kg** (planes, sesiones, perfil). La unidad del usuario
   (`PerfilFisico.unidadPeso`) solo cambia cómo se muestran y capturan.

@@ -4,5 +4,7 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Velok lee tus pasos, distancia, calorías activas y ritmo cardiaco del día solo para mostrarlos en la app. No guarda ni envía estos datos.</string>
 </dict>
 </plist>
