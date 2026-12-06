@@ -14,6 +14,7 @@ import com.velok.app.presentation.categoria.CategoriaScreen
 import com.velok.app.presentation.dashboard.DashboardScreen
 import com.velok.app.presentation.detalleejercicio.DetalleEjercicioScreen
 import com.velok.app.presentation.detalleplan.DetallePlanScreen
+import com.velok.app.presentation.editarperfil.EditarPerfilScreen
 import com.velok.app.presentation.editarplan.EditarPlanScreen
 import com.velok.app.presentation.ejercicio.EjercicioScreen
 import com.velok.app.presentation.perfil.PerfilScreen
@@ -55,9 +56,17 @@ fun VelokNavHost(
             )
         }
         composable<RutaActividad> { ProgresoScreen() }
-        composable<RutaPerfil> { PerfilScreen(onSesionCerrada = onSesionCerrada) }
+        composable<RutaPerfil> {
+            PerfilScreen(
+                onSesionCerrada = onSesionCerrada,
+                onEditarDatos = { navController.navigate(RutaEditarPerfil) { launchSingleTop = true } },
+            )
+        }
 
         // Detalles.
+        composable<RutaEditarPerfil> {
+            EditarPerfilScreen(onGuardado = { navController.popBackStack<RutaEditarPerfil>(inclusive = true) })
+        }
         composable<RutaCategoria> { entrada ->
             CategoriaScreen(
                 categoria = TipoCategoria.valueOf(entrada.toRoute<RutaCategoria>().categoria),

@@ -5,6 +5,7 @@ import com.velok.app.domain.model.iniciarSesion
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -18,6 +19,9 @@ class LocalSesionRepositoryTest {
 
     private val repos = Repositorios(baseDatosEnMemoria())
     private val sesiones = repos.sesiones
+
+    @Before
+    fun entrar() = runTest { repos.entrarConDemo() }
 
     @After
     fun cerrar() = repos.baseDatos.close()

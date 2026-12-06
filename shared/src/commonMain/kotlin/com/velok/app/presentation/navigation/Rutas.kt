@@ -29,6 +29,7 @@ import velok.shared.generated.resources.nav_planes
 @Serializable data class RutaEditarPlan(val planId: String)
 @Serializable data class RutaSesion(val planId: String)
 @Serializable data class RutaDetalleEjercicio(val ejercicioId: String)
+@Serializable data object RutaEditarPerfil
 
 /** [categoria] es el nombre de un `TipoCategoria`. */
 @Serializable data class RutaCategoria(val categoria: String)

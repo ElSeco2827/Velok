@@ -55,14 +55,23 @@ data class SincronizacionCatalogoEntidad(
 
 // ---------------------------------------------------------------- planes
 
-/** [orden] mantiene los planes en el orden en que se crearon. */
-@Entity(tableName = "plan")
+/**
+ * [orden] mantiene los planes en el orden en que se crearon.
+ *
+ * @property cuentaId (v4) a quién pertenece: cada cuenta ve solo sus planes.
+ */
+@Entity(
+    tableName = "plan",
+    foreignKeys = [ForeignKey(CuentaEntidad::class, ["id"], ["cuentaId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("cuentaId")],
+)
 data class PlanEntidad(
     @PrimaryKey val id: String,
     val orden: Int,
     val nombre: String,
     val categoria: String,
     val fecha: String,
+    val cuentaId: String,
 )
 
 /** Ejercicio dentro de un plan. Se borra junto con su plan. */
@@ -104,14 +113,21 @@ data class SeriePlanEntidad(
 /**
  * Sesión terminada. No tiene llave foránea al plan a propósito: si el plan se borra, el historial
  * (y las gráficas de progreso) se conservan.
+ *
+ * @property cuentaId (v4) quién entrenó: cada cuenta ve solo su historial.
  */
-@Entity(tableName = "sesion")
+@Entity(
+    tableName = "sesion",
+    foreignKeys = [ForeignKey(CuentaEntidad::class, ["id"], ["cuentaId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("cuentaId")],
+)
 data class SesionEntidad(
     @PrimaryKey val id: String,
     val planId: String,
     val nombrePlan: String,
     val inicioMs: Long,
     val finMs: Long?,
+    val cuentaId: String,
 )
 
 @Entity(

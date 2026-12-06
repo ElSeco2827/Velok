@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -58,11 +59,14 @@ import com.velok.app.presentation.components.GraficaRadar
 import com.velok.app.presentation.components.OpcionPildora
 import com.velok.app.presentation.theme.VelokTheme
 import com.velok.app.presentation.util.formatearNumero
+import com.velok.app.presentation.util.formatearPeso
 import com.velok.app.presentation.util.formatoCorto
 import com.velok.app.presentation.util.nombre
+import com.velok.app.presentation.util.sufijo
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -72,6 +76,11 @@ import velok.shared.generated.resources.cancelar
 import velok.shared.generated.resources.cerrar_sesion
 import velok.shared.generated.resources.cerrar_sesion_mensaje
 import velok.shared.generated.resources.cerrar_sesion_titulo
+import velok.shared.generated.resources.dato_edad
+import velok.shared.generated.resources.dato_estatura
+import velok.shared.generated.resources.dato_meta
+import velok.shared.generated.resources.dato_peso
+import velok.shared.generated.resources.editar
 import velok.shared.generated.resources.esta_semana
 import velok.shared.generated.resources.foto_perfil
 import velok.shared.generated.resources.grafica_horas
@@ -79,16 +88,24 @@ import velok.shared.generated.resources.grafica_radar
 import velok.shared.generated.resources.horas_eje
 import velok.shared.generated.resources.horas_valor
 import velok.shared.generated.resources.ic_flecha_abajo
+import velok.shared.generated.resources.mis_datos
 import velok.shared.generated.resources.plataforma_actual
 import velok.shared.generated.resources.saludo
+import velok.shared.generated.resources.sufijo_cm
 import velok.shared.generated.resources.unidad_peso
+import velok.shared.generated.resources.valor_edad
+import velok.shared.generated.resources.valor_peso
 
 /** Cada cuántas semanas se escribe una fecha en el eje X de las barras. */
 private const val SEMANAS_ENTRE_ETIQUETAS = 2
 
 /** Perfil (diseño "Pantalla progreso-1"): saludo, horas por semana y radar de grupos musculares. */
 @Composable
-fun PerfilScreen(onSesionCerrada: () -> Unit, viewModel: PerfilViewModel = koinViewModel()) {
+fun PerfilScreen(
+    onSesionCerrada: () -> Unit,
+    onEditarDatos: () -> Unit,
+    viewModel: PerfilViewModel = koinViewModel(),
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     // Ejemplo visible de expect/actual: el nombre viene de androidMain o iosMain.
     val plataforma = remember { getPlatform().name }
@@ -97,6 +114,7 @@ fun PerfilScreen(onSesionCerrada: () -> Unit, viewModel: PerfilViewModel = koinV
         plataforma = plataforma,
         onRango = viewModel::cambiarRango,
         onUnidad = viewModel::cambiarUnidad,
+        onEditarDatos = onEditarDatos,
         onCerrarSesion = { viewModel.cerrarSesion(onSesionCerrada) },
     )
 }
@@ -107,6 +125,7 @@ fun PerfilContenido(
     plataforma: String,
     onRango: (RangoTiempo) -> Unit,
     onUnidad: (UnidadPeso) -> Unit,
+    onEditarDatos: () -> Unit,
     onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -139,6 +158,7 @@ fun PerfilContenido(
             )
         }
         usuario.perfil?.let { perfil ->
+            estado.edad?.let { edad -> TarjetaDatos(perfil, edad, onEditarDatos) }
             SelectorUnidad(perfil.unidadPeso, onUnidad)
         }
         Spacer(Modifier.height(16.dp))
@@ -182,6 +202,60 @@ fun PerfilContenido(
             },
             containerColor = colores.superficie,
         )
+    }
+}
+
+/** Datos del cuestionario inicial, con el peso en la unidad elegida. */
+@Composable
+private fun TarjetaDatos(perfil: PerfilFisico, edad: Int, onEditar: () -> Unit) {
+    val colores = VelokTheme.colores
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = VelokTheme.formas.medium,
+        color = colores.superficieOscura,
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.mis_datos),
+                    style = VelokTheme.tipografia.titleMedium,
+                    color = colores.sobreFondo,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                TextButton(onClick = onEditar) {
+                    Text(stringResource(Res.string.editar), color = colores.acento, style = VelokTheme.tipografia.bodyLarge)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Dato(Res.string.dato_edad, stringResource(Res.string.valor_edad, edad), Modifier.weight(1f))
+                Dato(
+                    Res.string.dato_estatura,
+                    stringResource(Res.string.valor_peso, perfil.estaturaCm.toString(), stringResource(Res.string.sufijo_cm)),
+                    Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Dato(
+                    Res.string.dato_peso,
+                    stringResource(
+                        Res.string.valor_peso,
+                        formatearPeso(perfil.pesoKg, perfil.unidadPeso),
+                        stringResource(perfil.unidadPeso.sufijo),
+                    ),
+                    Modifier.weight(1f),
+                )
+                Dato(Res.string.dato_meta, stringResource(perfil.meta.nombre), Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Dato(etiqueta: StringResource, valor: String, modifier: Modifier = Modifier) {
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Text(stringResource(etiqueta), style = VelokTheme.tipografia.bodySmall, color = VelokTheme.colores.sobreFondoSecundario)
+        Text(valor, style = VelokTheme.tipografia.bodyLarge, color = VelokTheme.colores.sobreFondo)
     }
 }
 
@@ -303,6 +377,7 @@ private fun PerfilContenidoPreview() {
                         correo = "checo@velok.app",
                         perfil = PerfilFisico(LocalDate(2004, 4, 25), UnidadPeso.LB, 170, 100.0, MetaEntrenamiento.PERDER_GRASA),
                     ),
+                    edad = 22,
                     horas = ResumenHoras(
                         horasEstaSemana = 3.0,
                         semanas = listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 1.1, 1.5, 0.0, 1.8, 2.2, 2.7)
@@ -316,6 +391,7 @@ private fun PerfilContenidoPreview() {
                 plataforma = "Android 35",
                 onRango = {},
                 onUnidad = {},
+                onEditarDatos = {},
                 onCerrarSesion = {},
             )
         }

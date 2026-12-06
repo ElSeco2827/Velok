@@ -44,11 +44,11 @@ En números, contados del código:
 
 | | Entrega 2 | Entrega 3 |
 |---|---|---|
-| Pantallas (`XxxScreen`) | 10 | **17** |
+| Pantallas (`XxxScreen`) | 10 | **18** |
 | Casos de uso | 16 | **25** (11 nuevos, 2 eliminados) |
 | Interfaces de repositorio | 5 | **6** |
-| Pruebas automáticas | 29 | **123** |
-| Base de datos | No había | **Versión 3**, 10 tablas |
+| Pruebas automáticas | 29 | **140** |
+| Base de datos | No había | **Versión 4**, 10 tablas |
 | Android mínimo (`minSdk`) | 24 (Android 7) | **26** (Android 8) |
 
 ---
@@ -93,8 +93,8 @@ consultas se escriben **una sola vez** para Android e iOS.
 
 - **Qué se guarda:** planes, historial de entrenamientos, catálogo de ejercicios y cuentas.
 - **Datos iniciales.** La primera vez, `SembradorDatos` copia los datos de ejemplo de `DatosMock`:
-  21 ejercicios, 4 planes, 42 días de historial y la cuenta demo. Solo lo hace si la tabla de
-  ejercicios está vacía, así los planes que borres no reaparecen.
+  21 ejercicios y la cuenta demo con sus 4 planes y 42 días de historial. Solo lo hace si la tabla de
+  ejercicios está vacía, así los planes que borres no reaparecen. Las cuentas nuevas empiezan vacías.
 - **La sesión se conserva.** Quién inició sesión se guarda en la tabla `usuario_actual`. Al reabrir
   la app se entra directo.
 - **Cerrar sesión**, en Perfil, con confirmación. Vuelve a Selección de inicio y limpia la pila. No
@@ -156,6 +156,7 @@ app instalada, sin perder sus datos:
 |---|---|---|
 | v1 → v2 | Columnas `imagenUrl` y `origen` en `ejercicio`; tabla `sincronizacion_catalogo` | Automática: Room la genera |
 | v2 → v3 | Columna `nombreBusqueda` en `ejercicio` | Manual: hay que calcularla para cada ejercicio ya guardado |
+| v3 → v4 | Columna `cuentaId` en `plan` y `sesion` | Manual: hay que decidir de quién son los datos que ya existían (ver [2.6](#26-correcciones-datos-por-cuenta-privacidad-y-perfil)) |
 
 ### 2.4 Búsqueda de ejercicios y unidad kg/lb
 
@@ -196,6 +197,38 @@ La tarjeta **nunca muestra números inventados**. Según el caso se ve:
 - **Datos de prueba:** un emulador no cuenta pasos, así que hay una pantalla que los inserta,
   `DatosPruebaSaludActivity`. Está en `androidApp/src/debug`, por lo que **no existe en la versión
   release**. Su uso está en la [guía de demo](#10-guía-de-demo-paso-a-paso).
+- **Los datos de salud son del teléfono, no de la cuenta.** Los guarda el sistema y el permiso se le da
+  a la app, así que todas las cuentas de Velok en ese teléfono ven los mismos pasos.
+
+### 2.6 Correcciones: datos por cuenta, privacidad y Perfil
+
+Al escribir la primera versión de este documento se detectaron cuatro problemas, ya corregidos:
+
+| Problema | Corrección |
+|---|---|
+| Todas las cuentas del teléfono veían los mismos planes e historial | Cada plan y cada sesión pertenecen a una cuenta. El catálogo sigue siendo compartido |
+| El Aviso de privacidad decía que los datos estaban solo en el dispositivo, pero el sistema podía copiarlos a la nube | Se desactivaron las copias en Android (nube y cambio de teléfono) y en iOS (iCloud), y se actualizó el aviso |
+| Recuperar la contraseña parecía seguro sin serlo | La pantalla avisa que no se verifica la identidad. Sigue siendo una [limitación](#límites-conocidos) |
+| La edad, estatura, peso y meta se guardaban, pero no se veían | Perfil los muestra en "Mis datos" y se pueden editar (`editarperfil/EditarPerfilScreen.kt`) |
+
+**Cómo se separan los datos.** Las consultas filtran en SQL por la cuenta con sesión iniciada:
+
+```sql
+SELECT * FROM plan
+WHERE cuentaId = (SELECT usuarioId FROM usuario_actual WHERE clave = 0)
+ORDER BY orden
+```
+
+Como la consulta también lee `usuario_actual`, Room la repite sola cuando cambia la sesión: al entrar
+otra cuenta, las pantallas muestran sus datos. Ninguna interfaz del dominio tuvo que cambiar.
+
+**La migración v3 → v4** recrea las tablas `plan` y `sesion`: crea la nueva, copia, borra la vieja y
+renombra. Con las llaves foráneas activas, borrar la vieja borraría en cascada los ejercicios y series;
+Room migra con ellas desactivadas, y la migración lo comprueba antes de empezar. Al final ejecuta
+`PRAGMA foreign_key_check`. Si algo falla, se deshace todo y la base queda como estaba.
+
+Los datos que ya existían se asignan a la cuenta demo; si no existe, a la que tiene la sesión iniciada;
+si no hay, a la más antigua. Si no hubiera ninguna cuenta, se recrea la demo.
 
 ---
 
@@ -209,7 +242,7 @@ Lo nuevo está en la capa de datos, que pasó de una sola fuente simulada a **tr
 ```mermaid
 flowchart TB
     subgraph presentation["presentation/ (Compose)"]
-        SC["17 pantallas"] --> VM["16 ViewModels<br/>StateFlow de UiState"]
+        SC["18 pantallas"] --> VM["17 ViewModels<br/>StateFlow de UiState"]
     end
     subgraph domain["domain/ (Kotlin puro)"]
         UC["25 casos de uso"]
@@ -296,7 +329,7 @@ en `.ios.kt`.
 | # | Declaración | En Android | En iOS | Archivos |
 |---|---|---|---|---|
 | 1 | `getPlatform()`: nombre del sistema; **se ve en Perfil** | `Build.VERSION` ("Android 35") | `UIDevice` (nombre y versión) | `Platform` |
-| 2 | `moduloPlataforma()`: dónde vive la base de datos | `context.getDatabasePath` | Carpeta Documents de la app | `data/local/ModuloPlataforma` |
+| 2 | `moduloPlataforma()`: dónde vive la base de datos | `context.getDatabasePath` | Application Support, en una carpeta excluida de iCloud | `data/local/ModuloPlataforma` |
 | 3 | `ConstructorBaseDatos`: crea la base de datos | Lo **genera Room** al compilar | Lo **genera Room** al compilar | `data/local/BaseDatosVelok.kt` (solo el `expect`) |
 | 4 | `derivarPbkdf2Sha256()`: hash de contraseñas | `javax.crypto` | CommonCrypto | `data/local/seguridad/HashContrasenas` |
 | 5 | `bytesAleatoriosSeguros()`: sal aleatoria del hash | `SecureRandom` | `SecRandomCopyBytes` | `data/local/seguridad/HashContrasenas` |
@@ -355,6 +388,8 @@ erDiagram
     sesion_ejercicio ||--o{ serie_sesion : "tiene"
     plan ||..o{ sesion : "origen, sin FK"
     cuenta ||--o| usuario_actual : "sesion iniciada"
+    cuenta ||--o{ plan : "es de"
+    cuenta ||--o{ sesion : "es de"
 
     ejercicio {
         string id PK
@@ -376,6 +411,7 @@ erDiagram
         string nombre
         string categoria
         string fecha
+        string cuentaId FK "v4"
     }
     plan_ejercicio {
         string id PK
@@ -399,6 +435,7 @@ erDiagram
         string nombrePlan
         long inicioMs
         long finMs
+        string cuentaId FK "v4"
     }
     sesion_ejercicio {
         string id PK
@@ -452,8 +489,7 @@ Cómo leerlo:
   punteada): si borras el plan, tus entrenamientos y gráficas se conservan.
 - **Tablas de una sola fila.** `usuario_actual` y `sincronizacion_catalogo` siempre tienen `clave = 0`.
 - **Nada de salud.** No hay tabla para pasos ni ritmo cardiaco: se leen y se muestran, no se guardan.
-- **Los planes no pertenecen a una cuenta.** Es una limitación conocida; está en los
-  [pendientes](#13-pendientes-y-siguientes-pasos).
+- **Cada quien lo suyo.** `plan` y `sesion` tienen `cuentaId`. El catálogo (`ejercicio`) es de todos.
 
 El dominio no conoce estas tablas. `data/local/Conversiones.kt` las traduce a los modelos (`Plan`,
 `Ejercicio`...), y los esquemas de cada versión están en `shared/schemas/`.
@@ -472,6 +508,8 @@ la capa de datos que se indican.
 | Edad mínima de 18 años; estatura de 100 a 250 cm; peso de 30 a 300 kg | `ReglasPerfil` | `ReglasPerfilTest` |
 | A dónde entra el usuario depende de su sesión y su cuestionario | `destinoPara` | `ReglasCuentaTest` |
 | Correo inexistente y contraseña incorrecta dan el mismo error | `LocalCuentaRepository` (datos) | `LocalCuentaRepositoryTest` |
+| Cada cuenta ve, edita y borra solo sus planes y su historial | `PlanDao`, `SesionDao` (datos) | `DatosPorCuentaTest` |
+| La edad son los años cumplidos hoy | `edadEn` | `ReglasPerfilTest` |
 | Los pesos se guardan en kg y se convierten sin perder precisión | `pesoEnUnidad`, `pesoAKg` | `UnidadesPesoTest` |
 | Buscar sin distinguir mayúsculas ni acentos | `normalizarBusqueda` | `BusquedaTest` |
 | El equipo "Otro" no tiene chip: solo aparece sin filtro | `TipoEquipo.filtrables` | — |
@@ -511,6 +549,11 @@ pbkdf2-sha256$120000$<sal>$<hash>
 - La app **no tiene servidor propio**. Cuentas, planes e historial están en la base de datos local.
 - Lo único que sale a internet son las peticiones del catálogo y sus imágenes a ExerciseDB, que **no
   llevan datos personales**.
+- **Sin copias de seguridad del sistema.** En Android, `allowBackup="false"` y
+  `reglas_extraccion_datos.xml` excluyen todo de la nube y del cambio de teléfono. En iOS, la base está
+  en una carpeta marcada para no ir a iCloud (sin probar aún en un iPhone). La contraparte: al
+  desinstalar la app o cambiar de teléfono, los datos se pierden.
+- **Cada cuenta ve solo lo suyo**, aunque varias personas usen el mismo teléfono.
 
 ### Datos de salud, solo lectura
 
@@ -522,20 +565,25 @@ pbkdf2-sha256$120000$<sal>$<hash>
 
 ### Límites conocidos
 
-Es un proyecto escolar. Estos puntos habría que resolverlos antes de publicar la app, y están en los
-[pendientes](#13-pendientes-y-siguientes-pasos): la recuperación de contraseña no verifica la
-identidad, la base de datos no está cifrada y el sistema puede incluirla en sus copias de seguridad.
+Es un proyecto escolar. Estos puntos habría que resolverlos antes de publicar la app:
+
+- **Recuperar la contraseña no verifica la identidad.** Quien tenga el teléfono y sepa el correo puede
+  cambiarla y entrar a la cuenta. Lo correcto es enviar un código, y para eso hace falta un servidor. No
+  se agregó una pregunta de seguridad porque daría una falsa confianza; la pantalla lo avisa.
+- **La base de datos no está cifrada.** Solo la contraseña está protegida.
+- **Los datos de salud son del teléfono.** Con el permiso dado, cualquier cuenta que entre los ve.
 
 ---
 
 ## 8. Cómo se cumple cada criterio de evaluación
 
 ### Vistas
-- **7 pantallas nuevas** a partir de los diseños de cuenta y cuestionario: 17 en total.
+- **8 pantallas nuevas**: 7 a partir de los diseños de cuenta y cuestionario, y editar el perfil. 18 en
+  total.
 - Piezas reutilizables nuevas: campos de cuenta, rueda de selección, indicador de pasos, píldoras
   (`components/Formularios.kt`, `SelectorRueda`), buscador (`BuscadorEjercicios`) y la tarjeta de
   salud con sus estados (`TarjetaActividadSalud`).
-- **62 vistas previas** (`@Preview`), incluida una galería en `presentation/previews/`.
+- **64 vistas previas** (`@Preview`), incluida una galería en `presentation/previews/`.
 - Cada situación tiene su vista: cargando, vacío, sin resultados, sin conexión, sin permiso y error.
 
 ### Capas
@@ -567,7 +615,7 @@ identidad, la base de datos no está cifrada y el sistema puede incluirla en sus
 
 ## 9. Pruebas y verificación
 
-### Pruebas automáticas (123, todas pasan)
+### Pruebas automáticas (140, todas pasan)
 
 ```bash
 ./gradlew :shared:testAndroidHostTest
@@ -578,13 +626,13 @@ Corren en la computadora, **sin emulador y sin internet**. El reporte queda en
 
 | Tipo | Pruebas | Clases |
 |---|---|---|
-| **Dominio** | 51 | `EdicionPlanTest` (11), `SaludTest` (8), `SesionEntrenamientoTest` (7), `EstadisticasTest` (6), `ReglasCuentaTest` (6), `ReglasPerfilTest` (5), `BusquedaTest` (4), `UnidadesPesoTest` (4) |
-| **Repositorios y base de datos** | 26 | `LocalCuentaRepositoryTest` (8), `BusquedaCatalogoTest` (6), `LocalPlanRepositoryTest` (5), `UnidadPesoTest` (3), `LocalSesionRepositoryTest` (2), `PersistenciaTest` (2) |
+| **Dominio** | 53 | `EdicionPlanTest` (11), `SaludTest` (8), `SesionEntrenamientoTest` (7), `EstadisticasTest` (6), `ReglasPerfilTest` (7), `ReglasCuentaTest` (6), `BusquedaTest` (4), `UnidadesPesoTest` (4) |
+| **Repositorios y base de datos** | 32 | `LocalCuentaRepositoryTest` (8), `BusquedaCatalogoTest` (6), `DatosPorCuentaTest` (6), `LocalPlanRepositoryTest` (5), `UnidadPesoTest` (3), `LocalSesionRepositoryTest` (2), `PersistenciaTest` (2) |
 | **Red** | 25 | `MapeoExerciseDbTest` (9), `SincronizadorCatalogoTest` (9), `ClienteExerciseDbTest` (7) |
 | **Utilidades de presentación** | 8 | `FormatoTest` (5), `FechasTest` (2), `NumeracionSeriesTest` (1) |
-| **ViewModels** | 6 | `DashboardViewModelTest` (6) |
+| **ViewModels** | 10 | `DashboardViewModelTest` (6), `EditarPerfilViewModelTest` (4) |
 | **Seguridad** | 5 | `HashContrasenasTest` (5) |
-| **Migraciones** | 2 | `MigracionTest` (2): desde una base v1 y desde una v2 reales |
+| **Migraciones** | 7 | `MigracionTest` (7): desde bases v1, v2 y v3 reales. Las de v3 comparan los conteos de cada tabla antes y después |
 
 Cómo se prueba sin teléfono ni internet:
 - **Robolectric** simula Android en la computadora, para poder abrir la base de datos.
@@ -596,7 +644,8 @@ Cómo se prueba sin teléfono ni internet:
 | Qué | Resultado |
 |---|---|
 | `:androidApp:assembleDebug` y `assembleRelease` | Compilan |
-| Manifest de release | Sin pantalla de datos de prueba y sin permisos de escritura |
+| Migración v3 → v4 en el emulador, sobre una app ya usada | Mismo número de filas en todas las tablas y ninguna referencia rota. La cuenta demo conservó sus planes y una cuenta nueva no los ve |
+| Manifest de release | Sin copias de seguridad, sin pantalla de datos de prueba y sin permisos de escritura |
 | `:shared:compileKotlinIosArm64` y `compileKotlinIosSimulatorArm64` | Compilan desde Windows |
 | Emulador con Android 15 | Se recorrieron: sesión que se conserva, migraciones v1→v2→v3 sobre una app ya instalada, descarga de los 1,500 ejercicios, modo avión, búsqueda, kg/lb, y salud con permiso, rechazado y sin datos |
 
@@ -643,13 +692,13 @@ Necesitas un emulador o teléfono con **Android 14 o superior** (Health Connect 
 | 1 | **Inicio:** muestra la tarjeta sin datos y toca **Conectar datos de salud** → **Permitir todo** → **Permitir** | Solo pide 4 permisos de lectura. Los números aparecen al aceptar |
 | 2 | **Ejercicio:** busca `bench`, toca el chip **Barra** y después borra el texto y busca `triceps` | Busca en la base de datos; entiende músculos en español |
 | 3 | Abre un ejercicio | GIF animado, músculos y la fuente "ExerciseDB" |
-| 4 | **Perfil:** cambia la unidad a **lb** | Se guarda en kg; solo cambia lo que se muestra. Abajo se ve el ejemplo de `expect/actual` |
+| 4 | **Perfil:** muestra "Mis datos" y cambia la unidad a **lb** | El peso cambia al instante; se guarda en kg y solo cambia lo que se muestra. Abajo se ve el ejemplo de `expect/actual` |
 | 5 | **Planes → Set del Miércoles → ▶:** marca una serie, cambia un peso y toca **Terminar entrenamiento** | Todo en libras: columna, ANTERIOR y volumen |
 | 6 | **Actividad:** tarjeta Resumen | El entrenamiento recién terminado ya cuenta |
 | 7 | **Cierra la app por completo y ábrela** | Entra directo y todo sigue ahí: Room y sesión guardada |
 | 8 | **Modo avión** y vuelve a Ejercicio | El catálogo sigue funcionando: "primero local" |
 | 9 | **Perfil → Cerrar sesión**; abre **Registro** | Errores de validación y textos legales |
-| 10 | Registra una cuenta nueva | Cuestionario de 5 pasos; prueba una edad menor de 18 |
+| 10 | Registra una cuenta nueva | Cuestionario de 5 pasos; prueba una edad menor de 18. La cuenta empieza vacía: no ve los planes de Checo |
 
 ### 10.3 Reiniciar la demo
 
@@ -713,6 +762,8 @@ usuario rechazó).
 | **Equipo "Otro" sin chip** | La API tiene 30 equipos y el diseño 4 chips. Se agrupan sin cambiar el diseño. |
 | **Guardar con `Upsert` y no `REPLACE`** | `REPLACE` borra la fila antes de escribirla, y eso chocaría con los planes que usan ese ejercicio. |
 | **Columna `nombreBusqueda`** | SQLite no sabe ignorar acentos; se guarda el nombre ya normalizado. |
+| **Filtrar por cuenta en SQL**, con la tabla `usuario_actual` | Las pantallas y el dominio no cambian, y es imposible olvidar el filtro en un ViewModel. |
+| **Cuenta nueva vacía** | Los planes de ejemplo son de la cuenta demo; copiarlos llenaría las gráficas de entrenamientos que la persona no hizo. |
 | **Guardar siempre en kg** | Una sola unidad en los datos evita errores al comparar o sumar. |
 | **Solo calorías activas** | Las totales incluyen las que el cuerpo gasta en reposo, y no reflejan el ejercicio. Además, es un permiso menos. |
 | **`minSdk` de 24 a 26** | Lo exige la librería de Health Connect. |
@@ -744,25 +795,18 @@ usuario rechazó).
 - [x] **README** actualizado.
 - [ ] **Imágenes reales (parcial):** los ejercicios de ExerciseDB ya las tienen; las categorías y los
       21 ejercicios de ejemplo siguen con imágenes provisionales.
-- [ ] **Pruebas de ViewModels (parcial):** solo `DashboardViewModel` de 16.
+- [ ] **Pruebas de ViewModels (parcial):** 2 de 17 (`DashboardViewModel` y
+      `EditarPerfilViewModel`).
 
 ### Seguridad y privacidad (antes de publicar)
-- [ ] **Recuperar contraseña no verifica la identidad.** Quien tenga el teléfono y sepa el correo puede
-      cambiarla. Lo correcto es enviar un código, y para eso hace falta un servidor.
-- [ ] **Copias de seguridad del sistema.** El manifest tiene `allowBackup="true"`, así que Android
-      puede copiar la base de datos a la cuenta de Google del usuario (en iOS, la carpeta Documents
-      entra en iCloud). El Aviso de privacidad dice que los datos están *únicamente* en el
-      dispositivo: hay que desactivar la copia o corregir el texto.
-- [ ] **Base de datos sin cifrar.** Solo la contraseña está protegida.
+- [ ] **Verificar la identidad al recuperar la contraseña** y **cifrar la base de datos**: ver
+      [Límites conocidos](#límites-conocidos).
 - [ ] **Términos de ExerciseDB.** No encontramos condiciones claras de uso; hay que confirmarlas.
 
 ### Funcionalidad
-- [ ] **Separar los datos por cuenta.** `plan` y `sesion` no guardan de quién son: todas las cuentas
-      del teléfono ven los mismos planes e historial. Requiere una migración a la v4.
 - [ ] **Google real.** Hoy el botón es una simulación.
 - [ ] **Entrenamiento en curso:** si la app se cierra antes de "Terminar", se pierde.
-- [ ] **Editar el perfil.** Del cuestionario solo se puede cambiar la unidad. La estatura, el peso y la
-      meta se guardan, pero ninguna pantalla los usa; tampoco se puede poner foto.
+- [ ] **Completar el perfil:** falta cambiar el nombre, poner foto y borrar la cuenta desde la app.
 - [ ] **Instrucciones de los ejercicios.** La API las manda, pero no se guardan ni se muestran.
 - [ ] **Imagen sin internet:** un GIF que no se ha visto antes muestra un cuadro oscuro.
 - [ ] **Notificaciones:** la campana siempre tiene el punto rojo y no hace nada.
@@ -780,4 +824,3 @@ usuario rechazó).
 - [ ] **Limpiar el catálogo de versiones:** 5 librerías declaradas que no se usan (`kotlin-testJunit`,
       `androidx-core-ktx`, `androidx-testExt-junit`, `androidx-espresso-core`, `androidx-appcompat`).
 - [ ] **Material 3 estable**, cuando salga una versión compatible.
-- [ ] **`CLAUDE.md`:** la sección de arquitectura todavía dice que la actividad usa datos simulados.

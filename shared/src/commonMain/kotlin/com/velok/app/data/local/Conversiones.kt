@@ -75,7 +75,8 @@ class FilasPlan(
     val series: List<SeriePlanEntidad>,
 )
 
-fun Plan.aFilas(orden: Int): FilasPlan {
+/** [cuentaId] es la cuenta dueña del plan (el dominio no la necesita: solo ve los de la cuenta actual). */
+fun Plan.aFilas(orden: Int, cuentaId: String): FilasPlan {
     val ejerciciosFilas = ejercicios.mapIndexed { posicion, ep ->
         PlanEjercicioEntidad(
             id = idHijo(id, posicion),
@@ -99,7 +100,14 @@ fun Plan.aFilas(orden: Int): FilasPlan {
         }
     }
     return FilasPlan(
-        plan = PlanEntidad(id = id, orden = orden, nombre = nombre, categoria = categoria.name, fecha = fecha.toString()),
+        plan = PlanEntidad(
+            id = id,
+            orden = orden,
+            nombre = nombre,
+            categoria = categoria.name,
+            fecha = fecha.toString(),
+            cuentaId = cuentaId,
+        ),
         ejercicios = ejerciciosFilas,
         series = seriesFilas,
     )
@@ -135,7 +143,7 @@ class FilasSesion(
     val series: List<SerieSesionEntidad>,
 )
 
-fun SesionEntrenamiento.aFilas(): FilasSesion {
+fun SesionEntrenamiento.aFilas(cuentaId: String): FilasSesion {
     val ejerciciosFilas = ejercicios.mapIndexed { posicion, ej ->
         SesionEjercicioEntidad(
             id = idHijo(id, posicion),
@@ -170,6 +178,7 @@ fun SesionEntrenamiento.aFilas(): FilasSesion {
             nombrePlan = nombrePlan,
             inicioMs = inicio.toEpochMilliseconds(),
             finMs = fin?.toEpochMilliseconds(),
+            cuentaId = cuentaId,
         ),
         ejercicios = ejerciciosFilas,
         series = seriesFilas,

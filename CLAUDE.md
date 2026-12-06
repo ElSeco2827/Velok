@@ -48,10 +48,10 @@ data/
   remote/      API de ExerciseDB: ClienteHttp (motor por plataforma), ClienteExerciseDb, DTOs,
                MapeoExerciseDb (DTO -> dominio) y SincronizadorCatalogo (descarga a Room)
   repository/  Local* (la app: Plan, Sesion, Ejercicio, Cuenta, sobre Room) y Mock* (en memoria,
-               solo para pruebas y vistas previas). Actividad sigue en Mock hasta Health
-               Connect/HealthKit. LocalCuentaRepository implementa AuthRepository y
-               UsuarioRepository a la vez. DatosMock.kt tiene los datos de ejemplo de ambos.
+               solo para pruebas y vistas previas). LocalCuentaRepository implementa AuthRepository
+               y UsuarioRepository a la vez. DatosMock.kt tiene los datos de ejemplo de ambos.
                Cuenta de prueba: checo@velok.app / velok2026 (cuestionario ya completo).
+  salud/       moduloSalud(): ActividadRepository con Health Connect (androidMain) o HealthKit (iosMain)
 di/            Módulos de Koin (dataModule, domainModule, presentationModule)
 presentation/
   theme/       VelokTheme: colores, tipografía, formas
@@ -100,6 +100,8 @@ Reglas:
   `MockActividadRepository` solo para pruebas y vistas previas.
 - Los datos de salud **no se guardan** en la base de datos ni se envían a ningún servidor: se leen
   cada vez y solo se muestran. Revisar el acceso (`obtenerAcceso`) antes de cada lectura.
+- Los datos de salud son **del teléfono, no de la cuenta**: el permiso se da a la app, así que todas
+  las cuentas de Velok en ese teléfono ven los mismos.
 - La tarjeta nunca muestra números inventados: sin permiso ofrece "Conectar datos de salud"; si lo
   rechazan, un mensaje y la app sigue; sin Health Connect, abrir la tienda. Sin datos de una
   métrica: `null` en el dominio y "--" en pantalla (nunca "0 lpm").
@@ -113,15 +115,23 @@ Reglas:
 ## Persistencia local
 - **Room KMP** (`room`, `ksp`, `sqlite-bundled` en `libs.versions.toml`) con `BundledSQLiteDriver`;
   la configuración común está en `crearBaseDatos()` y la ruta del archivo en `moduloPlataforma()`
-  (`androidMain`: `context.getDatabasePath`; `iosMain`: carpeta Documents).
+  (`androidMain`: `context.getDatabasePath`; `iosMain`: Application Support/velok, sin respaldo).
+- **Sin copias de seguridad**: los datos se quedan en el dispositivo, como dice el Aviso de
+  privacidad (`allowBackup="false"` y `reglas_extraccion_datos.xml` en Android; carpeta excluida de
+  iCloud en iOS). Si se guarda algo en otra carpeta de iOS, excluirla también.
+- **Cada plan y cada sesión pertenecen a una cuenta** (`cuentaId`); el catálogo es compartido. Los DAO
+  filtran en SQL por `usuario_actual` (`ID_CUENTA_ACTUAL`), nunca en memoria ni en los ViewModels, y
+  sus `Flow` emiten al cambiar de cuenta. Sin sesión no se lee ni se guarda nada. Una cuenta nueva
+  empieza vacía.
 - Planes, historial, catálogo de ejercicios y cuentas se guardan en la base de datos y sobreviven
   al cerrar la app. Los repositorios exponen `Flow` (los DAO de Room emiten solos al cambiar).
 - Las entidades de Room viven solo en `data/local`; el dominio nunca las ve (se convierten en
   `Conversiones.kt`). Los enums se guardan por nombre y las fechas como texto ISO o milisegundos.
 - Al cambiar una tabla: subir `version` en `BaseDatosVelok`, escribir la migración y conservar el
   esquema exportado en `shared/schemas/`.
-- Versión actual de la base de datos: **3**.
-- La primera vez, `SembradorDatos` copia `DatosMock` (ejercicios, 4 planes, historial, cuenta demo).
+- Versión actual de la base de datos: **4**.
+- La primera vez, `SembradorDatos` copia `DatosMock` (ejercicios y la cuenta demo con sus 4 planes e
+  historial).
   La base se considera nueva si no tiene ejercicios, así los planes borrados no reaparecen.
 - **Contraseñas nunca en texto plano**: `HashContrasenas` guarda `pbkdf2-sha256$iteraciones$sal$hash`
   (120,000 iteraciones, sal aleatoria de 16 bytes) y compara en tiempo constante.
@@ -129,8 +139,10 @@ Reglas:
   vuelve a la selección de inicio limpiando la pila de navegación.
 - Pruebas de los repositorios locales en `androidHostTest` con Robolectric y Room en memoria
   (`Pruebas.kt` arma los repositorios con un hash rápido, una fecha fija y un servidor sin conexión).
-- Migraciones: v1 -> v2 automática (`@AutoMigration`); v2 -> v3 manual (`MIGRACION_2_3` en
-  `Migraciones.kt`, registrada con `conMigraciones()`), escrita sobre `SQLiteConnection`. Se prueban
+- Migraciones: v1 -> v2 automática (`@AutoMigration`); v2 -> v3 y v3 -> v4 manuales (`MIGRACION_2_3` y
+  `MIGRACION_3_4` en `Migraciones.kt`, registradas con `conMigraciones()`), sobre `SQLiteConnection`.
+  Al recrear una tabla: comprobar que `PRAGMA foreign_keys` sea 0 (Room migra con ellas desactivadas),
+  crear la nueva, copiar, borrar la vieja, renombrar y terminar con `foreign_key_check`. Se prueban
   en `MigracionTest` creando bases reales a partir de `shared/schemas/.../N.json`. Las pruebas usan
   `AndroidSQLiteDriver` (como la app usa un driver, Room migra por `migrate(SQLiteConnection)`).
 

@@ -44,6 +44,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import velok.shared.generated.resources.Res
 import velok.shared.generated.resources.planes
+import velok.shared.generated.resources.sin_planes_inicio
 import velok.shared.generated.resources.ver_todos
 
 @Composable
@@ -83,13 +84,19 @@ fun DashboardContenido(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         Spacer(Modifier.height(32.dp))
-        SeccionPlanes(planes = estado.planes, onVerTodos = onVerTodosPlanes, onAbrirPlan = onAbrirPlan)
+        SeccionPlanes(
+            planes = estado.planes,
+            sinPlanes = estado.planesCargados && estado.planes.isEmpty(),
+            onVerTodos = onVerTodosPlanes,
+            onAbrirPlan = onAbrirPlan,
+        )
     }
 }
 
 @Composable
 private fun SeccionPlanes(
     planes: List<Plan>,
+    sinPlanes: Boolean,
     onVerTodos: () -> Unit,
     onAbrirPlan: (String) -> Unit,
 ) {
@@ -114,6 +121,15 @@ private fun SeccionPlanes(
         )
     }
     Spacer(Modifier.height(12.dp))
+    if (sinPlanes) {
+        Text(
+            text = stringResource(Res.string.sin_planes_inicio),
+            style = VelokTheme.tipografia.bodyMedium,
+            color = colores.sobreFondoSecundario,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        return
+    }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),

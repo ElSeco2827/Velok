@@ -19,9 +19,15 @@
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
+    <!--
+      Sin copias de seguridad: los datos se quedan solo en el dispositivo, como dice el Aviso de
+      privacidad. allowBackup cubre hasta Android 11; dataExtractionRules, desde Android 12.
+    -->
     <application
         android:name=".VelokApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/reglas_extraccion_datos"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

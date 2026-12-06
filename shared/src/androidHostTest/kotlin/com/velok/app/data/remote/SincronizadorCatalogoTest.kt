@@ -79,6 +79,7 @@ class SincronizadorCatalogoTest {
         // Los de ejemplo ya no se ven en el catálogo, pero los planes y el detalle siguen funcionando.
         val ejemplo = DatosMock.ejercicios.first()
         assertEquals(ejemplo, repos.ejercicios.obtenerEjercicio(ejemplo.id))
+        repos.entrarConDemo()
         assertEquals(DatosMock.planes.first(), repos.planes.observarPlan(DatosMock.planes.first().id).first())
     }
 
@@ -152,6 +153,7 @@ class SincronizadorCatalogoTest {
         val repos = repositorios(ServidorSimulado())
         repos.sincronizador.sincronizar()
 
+        repos.entrarConDemo()
         val descargado = repos.catalogo().first()
         val original = DatosMock.planes.first()
         val plan = original.copy(id = "plan-api", ejercicios = listOf(original.ejercicios.first().copy(ejercicio = descargado)))

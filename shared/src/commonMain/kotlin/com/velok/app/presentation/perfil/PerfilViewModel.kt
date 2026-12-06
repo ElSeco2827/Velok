@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.velok.app.domain.model.RangoTiempo
 import com.velok.app.domain.model.UnidadPeso
+import com.velok.app.domain.model.edadEn
 import com.velok.app.domain.usecase.CambiarUnidadPesoUseCase
 import com.velok.app.domain.usecase.CerrarSesionUseCase
 import com.velok.app.domain.usecase.ObtenerComparacionMuscularUseCase
@@ -21,8 +22,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
-/** Perfil: saludo, horas por semana y series por grupo muscular. */
+/** Perfil: saludo, datos del cuestionario, horas por semana y series por grupo muscular. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PerfilViewModel(
     obtenerUsuario: ObtenerUsuarioUseCase,
@@ -30,6 +34,7 @@ class PerfilViewModel(
     obtenerComparacionMuscular: ObtenerComparacionMuscularUseCase,
     private val cerrarSesion: CerrarSesionUseCase,
     private val cambiarUnidadPeso: CambiarUnidadPesoUseCase,
+    clock: Clock,
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(PerfilUiState())
@@ -38,7 +43,11 @@ class PerfilViewModel(
     init {
         // Usuario con sesión iniciada (el que entró por la pantalla de inicio de sesión).
         obtenerUsuario()
-            .onEach { usuario -> _estado.update { it.copy(cargando = false, usuario = usuario) } }
+            .onEach { usuario ->
+                val hoy = clock.todayIn(TimeZone.currentSystemDefault())
+                val edad = usuario?.perfil?.let { edadEn(it.fechaNacimiento, hoy) }
+                _estado.update { it.copy(cargando = false, usuario = usuario, edad = edad) }
+            }
             .launchIn(viewModelScope)
         _estado
             .map { it.rango }
