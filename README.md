@@ -14,7 +14,8 @@ La app incluye:
 - **Actividad y Perfil:** gráficas de progreso calculadas del historial.
 
 De dónde salen los datos:
-- **Planes, historial y cuentas:** base de datos local (Room); se conservan al cerrar la app.
+- **Planes, historial y cuentas:** base de datos local (Room); se conservan al cerrar la app, cada
+  cuenta ve solo lo suyo y no se incluyen en las copias de seguridad del sistema.
 - **Catálogo:** API gratuita de [ExerciseDB](https://oss.exercisedb.dev), guardada en el dispositivo.
 - **Actividad del día:** Health Connect (Android) o HealthKit (iOS), solo lectura y con permiso.
 
