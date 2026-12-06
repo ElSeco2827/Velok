@@ -1,5 +1,7 @@
 # Velok
 
+[![CI](https://github.com/ElSeco2827/Velok/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ElSeco2827/Velok/actions/workflows/ci.yml)
+
 App de gimnasio para el seguimiento de sesiones de entrenamiento, hecha con Kotlin Multiplatform
 para Android e iOS con una sola base de UI compartida.
 
@@ -77,6 +79,6 @@ shared/
   automáticamente si no está instalado).
 - Un emulador o teléfono con **Android 8.0 (API 26) o superior**. Los datos de salud necesitan
   Android 9 o superior; desde Android 14, Health Connect ya viene incluido.
-- Para iOS se necesita una Mac con Xcode. El código compila para iOS, pero aún no se ha ejecutado en
-  un iPhone o simulador y falta configurar HealthKit
-  ([pasos](docs/AVANCE-03.md#11-cómo-probar-en-ios-con-una-mac)).
+- Para iOS **no hace falta una Mac**: GitHub Actions compila la app para el simulador y se prueba en el
+  navegador con Appetize. Con una Mac también se puede abrir en Xcode
+  ([pasos](docs/AVANCE-03.md#11-cómo-probar-en-ios)).
